@@ -15,13 +15,18 @@ namespace RainyDesktop
         readonly byte[] ledge,border;
         public readonly int Seed,Duration;
         public readonly float Width,Wind;
+        public readonly bool Storm,Lightning;
+        public readonly RectangleF[] Cutouts;
         public readonly string Description;
 
-        public Scene(Bitmap image,int seed,int duration) {
+        public Scene(Bitmap image,int seed,Settings settings) {
             w=image.Width; h=image.Height; scale=h/1080f; Width=w/scale;
-            Seed=seed; Duration=duration;
+            Seed=seed; Duration=settings.Duration;
+            Storm=settings.Storm; Lightning=settings.Lightning;
             Random rng=new Random(seed);
             Wind=(rng.Next(2)==0?-1:1)*(.112f+.085f*(float)rng.NextDouble());
+            if (Storm) Wind*=1.32f;
+            Cutouts=Storm ? Taskbar.Detect(image,scale,seed) : new RectangleF[0];
             short[] dx=new short[w*h],dy=new short[w*h];
             int[] mag=new int[w*h];
             Gradients(image,dx,dy,mag);
@@ -38,7 +43,8 @@ namespace RainyDesktop
             int shelves=Trace(axis,mag,ledge,1,w,h,1,w);
             int sides=Trace(axis,mag,border,2,h,w,w,1);
             Description=string.Format(CultureInfo.InvariantCulture,
-                "Wind dx/dy={0:F4}, ledge pixels={1}, border pixels={2}",Wind,shelves,sides);
+                "Wind dx/dy={0:F4}, ledge pixels={1}, border pixels={2}, storm={3}, lightning={4}, cutouts={5}",
+                Wind,shelves,sides,Storm,Lightning,Cutouts.Length);
         }
 
         // Follow a ridge with one pixel of tolerance. Reject text-sized runs

@@ -46,8 +46,10 @@ namespace RainyDesktop
         }
         readonly Channel left=new Channel(),right=new Channel();
         readonly Voice[] voices=new Voice[22];
-        double level,air,flutter;
+        readonly bool storm;
+        double level,air,flutter,bass,body,sub;
         public RainSynth(Scene scene,double rate) {
+            storm=scene.Storm;
             sim=new Simulation(scene);
             impact=OnImpact;
             step=rate/Hz;
@@ -81,6 +83,15 @@ namespace RainyDesktop
                 double envelope=Math.Min(1,clock/23500.0)*(.65+.43*level+flutter*9);
                 double l=left.Rain(.55*common+1.61*Random()-.805,level);
                 double r=right.Rain(.55*common+1.61*Random()-.805,level);
+                // The extra storm impacts come from the shared simulation.
+                // Shape the common noise into a soft band of distant thunder
+                // without changing the random stream for the other sounds.
+                if (storm) { l*=1.26; r*=1.26; }
+                bass+=.017*(common-bass);
+                body+=.012*(bass-body);
+                sub+=.004*(body-sub);
+                double roll=1.55*sim.Thunder*(body-sub);
+                l+=roll; r+=roll*.93;
                 foreach (Voice v in voices) {
                     if (v.gain<.00008) continue;
                     double s=v.Tick(Random()*2-1);

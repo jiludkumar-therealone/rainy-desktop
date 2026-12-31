@@ -3,6 +3,8 @@
     float clock, level;
     float2 pixel;
     float bin, wind;
+    float storm, flash, floatCount, floatTop;
+    float4 cutouts[16]; // box and pose per item, see Taskbar.Limit
 };
 Texture2D photo : register(t0);
 Texture2D noiseMap : register(t1);
@@ -17,8 +19,34 @@ float4 Vertex(uint id : SV_VertexID) : SV_Position {
 float4 surface(float x) {
     return waves.SampleLevel(linearClamp,float2(x/extent.x*(1-bin)+bin*.5,.5),0);
 }
-float3 desktop(float2 p) {
+float3 samplePhoto(float2 p) {
     return photo.SampleLevel(linearClamp,p/extent,max(0,log2(pixel.y)*.82)).rgb;
+}
+float3 barRow(float4 box,float2 p) {
+    float3 l=samplePhoto(float2(box.x-box.z,p.y));
+    float3 r=samplePhoto(float2(box.x+box.z,p.y));
+    return lerp(l,r,.5+.5*(p.x-box.x)/box.z);
+}
+float3 desktop(float2 p) {
+    float3 color=samplePhoto(p);
+    // Composite before refraction so the moving text and icons receive
+    // the same light, tint and wave motion as their surroundings.
+    [branch] if (floatCount>0 && p.y>=floatTop) {
+        [loop] for (int i=0;i<(int)floatCount;i++) {
+            float4 box=cutouts[2*i], pose=cutouts[2*i+1];
+            [branch] if (all(abs(p-box.xy)<box.zw)) color=barRow(box,p);
+            float2 v=p-pose.xy;
+            float2 local=float2(dot(v,pose.zw),dot(v,float2(-pose.w,pose.z)));
+            [branch] if (all(abs(local)<box.zw)) {
+                float2 src=box.xy+local;
+                float3 ink=samplePhoto(src);
+                float3 delta=abs(ink-barRow(box,src));
+                float mask=smoothstep(.025,.115,max(delta.r,max(delta.g,delta.b)));
+                color=lerp(color,ink,mask);
+            }
+        }
+    }
+    return color;
 }
 float4 field(float2 p) { return noiseMap.SampleLevel(periodic,p,0); }
 
@@ -28,6 +56,10 @@ float4 Water(float4 position : SV_Position) : SV_Target {
     float depth=p.y-front.x;
     float wet=1-exp(-clock*.086);
     float3 dry=desktop(p)*lerp(1,float3(.79,.85,.91),wet)+wet*float3(.003,.009,.018);
+    float3 overcast=1-smoothstep(0,1,storm)*float3(.19,.145,.095);
+    float3 pulse=flash*float3(.115,.145,.19);
+    dry*=overcast;
+    dry+=(1-dry)*pulse;
     float aa=max(.75,pixel.y);
     [branch] if (depth < -4*aa) return float4(dry,1);
 
@@ -39,10 +71,12 @@ float4 Water(float4 position : SV_Position) : SV_Target {
     float2 normal=swell+.49*(detail.rg-.5);
     float skin=exp(-d*.024);
     float slope=front.y;
-    float2 offset=normal*float2(16,21)*(1+.42*skin);
-    offset+=skin*float2(11*slope, (front.x-extent.y+level)*1.3+front.w*3);
-    offset.y+=4+5*skin;
-    float3 through=desktop(p+offset);
+    float2 current=normal*float2(16,21)*(1+.42*skin)+float2(0,4+5*skin);
+    float2 wave=skin*float2(11*slope, (front.x-extent.y+level)*1.3+front.w*3);
+    float2 offset=current+wave;
+    // Preserve the lively mirrored crest but greatly reduce transmission
+    // displacement, especially shear from the rapidly changing wave slope.
+    float3 through=desktop(p+current*(.21+.15*skin)+wave*.14)*overcast;
     float3 transmit=exp(-float3(.0029,.00139,.00086)*d);
     float3 deep=float3(.018,.194,.265);
     float3 water=lerp(deep,through*float3(.835,.947,.98),transmit);
@@ -57,9 +91,10 @@ float4 Water(float4 position : SV_Position) : SV_Target {
     float2 mirror=float2(p.x,front.x-d*.88)+offset*float2(.8,1.5);
     float facets=field(float2(.0018*p.x+.016*clock,.026*d-.083*clock)+normal*.052).r;
     mirror.y+=(facets-.5)*27;
-    float3 reflected=desktop(mirror)*float3(.72,.88,.96)+float3(.07,.15,.18);
+    float3 reflected=desktop(mirror)*overcast*float3(.72,.88,.96)+float3(.07,.15,.18);
     water=lerp(water,reflected,skin*(.26+.36*facets));
     water+=skin*float3(.052,.115,.13)*(facets+.5*normal.y);
+    water+=(1-saturate(water))*pulse*(.62+.43*shimmer)*exp(-d*.0015);
     float grain=field(p*float2(.091,.12)+clock*float2(.08,-.12)).a;
     float sparkle=saturate(.4+1.28*slope+normal.x+.5*front.w);
     float foam=saturate(front.z)*smoothstep(.39,.84,grain)*exp(-abs(depth-2)*.17);
@@ -121,7 +156,7 @@ float4 Particle(Sprite input) : SV_Target {
         r=length(z);
         float glint=saturate(1-2.2*length(z+float2(.28,.32)));
         float edge=smoothstep(.48,.77,r);
-        float3 lens=desktop(p-z*4)*.70+float3(.018,.067,.094);
+        float3 lens=samplePhoto(p-z*4)*.70+float3(.018,.067,.094);
         tint=lerp(lens,frost,saturate(glint*2+edge*(.47+.44*z.y)+(kind==1?.48:0)));
         a*=1-smoothstep(.67,1,r);
     }

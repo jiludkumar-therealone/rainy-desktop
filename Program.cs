@@ -55,6 +55,10 @@ namespace RainyDesktop
                     case "--time-scale": Rate=Number(args[++i],.01,100); break;
                     case "--duration": settings.Duration=(int)Number(args[++i],20,150); break;
                     case "--mute": settings.Mute=true; break;
+                    case "--storm": settings.Storm=true; break;
+                    case "--no-storm": settings.Storm=false; break;
+                    case "--lightning": settings.Lightning=true; break;
+                    case "--no-lightning": settings.Lightning=false; break;
                     case "--export-audio":
                         AudioSeconds=Number(args[++i],.01,3600); Wave=args[++i]; break;
                     case "--frames":
@@ -128,7 +132,7 @@ namespace RainyDesktop
                 using (Bitmap source=Source(opt,bounds)) {
                     int seed=opt.Seed ?? (opt.Offline?28:Environment.TickCount);
                     Stopwatch watch=Stopwatch.StartNew();
-                    var scene=new Scene(source,seed,settings.Duration);
+                    var scene=new Scene(source,seed,settings);
                     long build=watch.ElapsedMilliseconds;
                     if (opt.Offline) {
                         if (opt.Wave!=null)

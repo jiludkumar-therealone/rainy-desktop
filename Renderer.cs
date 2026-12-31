@@ -131,7 +131,7 @@ namespace RainyDesktop
                 Method<Topology>(context,24)(context,4); // triangle list
 
                 int* cb=stackalloc int[6];
-                cb[0]=32; cb[1]=0; cb[2]=4; cb[3]=0;
+                cb[0]=48+Taskbar.Limit*32; cb[1]=0; cb[2]=4; cb[3]=0;
                 cb[4]=0; cb[5]=0;
                 Check(Method<Create>(device,3)(device,cb,P.Zero,out constants));
                 P obj=constants;
@@ -258,10 +258,13 @@ namespace RainyDesktop
             float* rect=stackalloc float[6];
             rect[0]=rect[1]=rect[4]=0; rect[2]=width; rect[3]=height; rect[5]=1;
             viewport(context,1,rect);
-            float* data=stackalloc float[8];
+            float* data=stackalloc float[12+Taskbar.Limit*8];
             data[0]=scene.Width; data[1]=1080; data[2]=sim.Time; data[3]=sim.Level;
             data[4]=scene.Width/width; data[5]=1080f/height;
             data[6]=1f/Simulation.Bins; data[7]=scene.Wind;
+            data[8]=scene.Storm ? Math.Min(1,sim.Time/scene.Duration*1.4f) : 0;
+            data[9]=sim.Flash; data[10]=sim.Floating; data[11]=sim.FloatTop;
+            for (int i=0;i<sim.Floats.Length;i++) data[12+i]=sim.Floats[i];
             update(context,constants,0,P.Zero,data,0,0);
             vertex(context,vs,P.Zero,0);
             shader(context,ps,P.Zero,0);
