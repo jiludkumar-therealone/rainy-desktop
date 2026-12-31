@@ -1,0 +1,9 @@
+Intel(R) UHD Graphics 770
+1920 x 1080, seed 28, duration 75s
+Scene analysis 33 ms
+180 consecutive offscreen frames in 0.464 s = 388.1 fps (incl. final readback)
+5s levelPx=54.35 wavePeakPx=2.57 rain=825 spray=822 crowns=5 beads=671 ledgeHits=1921 waterHits=1976 trickles=91
+20s levelPx=202.39 wavePeakPx=2.78 rain=863 spray=908 crowns=3 beads=698 ledgeHits=9029 waterHits=13494 trickles=401
+45s levelPx=449.12 wavePeakPx=3.05 rain=649 spray=802 crowns=11 beads=641 ledgeHits=20186 waterHits=33751 trickles=928
+75s levelPx=745.20 wavePeakPx=3.66 rain=384 spray=650 crowns=14 beads=514 ledgeHits=32242 waterHits=59400 trickles=1369
+Wind dx/dy=-0.1148, ledge pixels=15567, border pixels=4694

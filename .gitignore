@@ -1,0 +1,8 @@
+reference-fiery/
+obj/
+bin/
+*.log
+*.pdb
+*.exe
+*.scr
+*.zip
